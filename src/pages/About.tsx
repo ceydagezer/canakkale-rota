@@ -1,8 +1,6 @@
 import { Link } from 'react-router-dom';
 import { PLACES } from '../data/places';
 
-const SOURCES = [...new Set(PLACES.map((p) => new URL(p.source).hostname.replace(/^www\./, '')))].sort();
-
 export default function About() {
   return (
     <>
@@ -30,12 +28,6 @@ export default function About() {
           {PLACES.length} mekânın adı, türü, bölgesi, kısa açıklaması, tahmini ziyaret süresi ve ücret durumu ortak veri setinden değiştirilmeden alınır. Çalışma saatleri ve
           koordinatlar veri setinde bulunmadığı için gösterilmez; ücreti bilinmeyen mekânlar “bilinmiyor” olarak etiketlenir ve hiçbir yerde 0 sayılmaz.
         </p>
-        <p>Veri setinin başvurduğu kaynaklar:</p>
-        <ul>
-          {SOURCES.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ul>
 
         <h2>Tahminler</h2>
         <ul>

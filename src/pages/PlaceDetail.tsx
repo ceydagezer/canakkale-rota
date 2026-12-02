@@ -117,16 +117,6 @@ export default function PlaceDetail() {
                 </a>
               </dd>
             </div>
-            <div>
-              <dt>Kaynak</dt>
-              <dd>
-                <a href={place.source} target="_blank" rel="noopener noreferrer">
-                  {new URL(place.source).hostname.replace(/^www\./, '')} <Icon name="external" size={13} />
-                </a>
-                <br />
-                <span className="small muted">Kontrol tarihi: {new Date(place.sourceCheckedDate).toLocaleDateString('tr-TR')}. Kaynak, mekânın listelendiğini destekler; anlık açık olduğunu garanti etmez.</span>
-              </dd>
-            </div>
           </dl>
           <div className="stack">
             {draft ? (
