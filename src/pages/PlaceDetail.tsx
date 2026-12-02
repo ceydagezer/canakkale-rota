@@ -5,12 +5,10 @@ import EmptyState from '../components/EmptyState';
 import { getPlace, PLACES } from '../data/places';
 import { addStop } from '../lib/planner';
 import {
-  formatMinutes,
   HOURS_NOTE,
   indoorLabel,
   kindGroup,
   needsSessionCheck,
-  priceInfo,
   TYPE_ICON,
   TYPE_LABEL,
 } from '../lib/labels';
@@ -41,7 +39,6 @@ export default function PlaceDetail() {
     );
   }
 
-  const price = priceInfo(place);
   const inDraft = draft?.stops.some((s) => s.placeId === place.id) ?? false;
   const similar = PLACES.filter((p) => p.id !== place.id && p.categories.some((c) => place.categories.includes(c)))
     .map((p) => ({ p, score: p.categories.filter((c) => place.categories.includes(c)).length + (kindGroup(p.type) === kindGroup(place.type) ? 2 : 0) }))
@@ -93,17 +90,19 @@ export default function PlaceDetail() {
           <h2 className="h3">Pratik bilgiler</h2>
           <dl className="info-list">
             <div>
-              <dt>Tahmini ziyaret süresi</dt>
-              <dd>~{formatMinutes(place.estimatedDurationMinutes)} (editoryal tahmin)</dd>
-            </div>
-            <div>
               <dt>Ortam</dt>
               <dd>{indoorLabel(place.indoor)}</dd>
             </div>
-            <div>
-              <dt>Ücret (kişi başı)</dt>
-              <dd>{price.label}</dd>
-            </div>
+            {place.admissionUrl && (
+              <div>
+                <dt>Ücret</dt>
+                <dd>
+                  <a href={place.admissionUrl} target="_blank" rel="noopener noreferrer">
+                    Ücret için tıklayınız <Icon name="external" size={13} />
+                  </a>
+                </dd>
+              </div>
+            )}
             <div>
               <dt>Çalışma saatleri</dt>
               <dd>{place.openingHours ?? HOURS_NOTE}</dd>
@@ -111,9 +110,9 @@ export default function PlaceDetail() {
             <div>
               <dt>Konum</dt>
               <dd>
-                {place.area}, {place.district}. Doğrulanmış koordinat yok.{' '}
+                {place.district}{place.area !== place.district && ` · ${place.area}`} ·{' '}
                 <a href={place.mapSearchUrl} target="_blank" rel="noopener noreferrer">
-                  Haritada ara <Icon name="external" size={13} />
+                  Haritalarda aç <Icon name="external" size={13} />
                 </a>
               </dd>
             </div>

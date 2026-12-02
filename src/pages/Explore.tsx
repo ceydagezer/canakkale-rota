@@ -160,7 +160,6 @@ export default function Explore() {
           ))}
         </div>
       )}
-      <p className="small muted note-line">* Ücretsiz etiketi, veri setindeki "ücretsiz kamusal erişim varsayımı"dır; yeme-içme ve alışveriş dahil değildir.</p>
     </div>
     </>
   );

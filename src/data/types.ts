@@ -22,6 +22,7 @@ export interface Place {
   categories: string[];
   description: string;
   area: string;
+  admissionUrl?: string;
   district: string;
   /** null = karma veya belirsiz alan */
   indoor: boolean | null;

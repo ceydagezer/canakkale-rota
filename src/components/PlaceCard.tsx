@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { Place } from '../data/types';
-import { formatMinutes, indoorLabel, needsSessionCheck, priceInfo, TYPE_ICON, TYPE_LABEL } from '../lib/labels';
+import { indoorLabel, needsSessionCheck, TYPE_ICON, TYPE_LABEL } from '../lib/labels';
 import { useApp } from '../state/AppState';
 import Icon from './Icon';
 import { PlaceScene } from './Scene';
@@ -22,7 +22,6 @@ export function FavoriteButton({ place, className = '' }: { place: Place; classN
 }
 
 export default function PlaceCard({ place }: { place: Place }) {
-  const price = priceInfo(place);
   return (
     <article className="place-card">
       <div className="place-card-top">
@@ -41,11 +40,7 @@ export default function PlaceCard({ place }: { place: Place }) {
         </p>
         <p className="place-desc">{place.description}</p>
         <ul className="meta-list">
-          <li>
-            <Icon name="clock" size={14} /> ~{formatMinutes(place.estimatedDurationMinutes)}
-          </li>
           <li>{indoorLabel(place.indoor)}</li>
-          <li className={price.kind === 'free' ? 'price-free' : 'price-unknown'}>{price.short}</li>
           {needsSessionCheck(place) && <li className="price-unknown">Seans/program kontrolü gerekir</li>}
         </ul>
       </div>
