@@ -1,3 +1,4 @@
+import { districtTransport } from '../data/districts';
 import type { IconName } from '../components/Icon';
 import type { Place } from '../data/types';
 
@@ -54,7 +55,38 @@ export function zoneOf(area: string): Zone {
 
 export function estimateKm(a: Place, b: Place): number {
   if (a.id === b.id) return 0;
+  if (a.district !== b.district) {
+    const pair = [a.district, b.district].sort().join('/');
+    return pair === 'Eceabat/Gelibolu' ? 42 : pair === 'Eceabat/Merkez' ? 12 : 50;
+  }
   if (a.area === b.area) return SAME_AREA_KM;
+  const regions = districtTransport(a.district)?.regions;
+  const start = regions?.[a.area];
+  const end = regions?.[b.area];
+  if (start && end) {
+    return Math.max(0.7, start.roadKm === end.roadKm ? Math.abs(start.spurKm - end.spurKm) : Math.abs(start.roadKm - end.roadKm) + start.spurKm + end.spurKm);
+  }
+  if (a.district === 'Merkez') {
+    const furthest: Record<string, number> = { Tevfikiye: 30, Güzelyalı: 15, Dardanos: 10, Kepez: 6 };
+    const first = furthest[a.area] ?? 0;
+    const second = furthest[b.area] ?? 0;
+    if (first || second) return Math.max(2, Math.abs(first - second));
+  }
+  if (a.district === 'Bozcaada') {
+    if (a.guideGroup === 'center' && b.guideGroup === 'center') return 0.7;
+    const coastalKm: Record<string, number> = { Ayazma: 6, Habbele: 8, 'Güney kıyısı': 7, 'Doğu kıyısı': 4, 'Kuzey kıyısı': 5, 'Batı kıyısı': 8 };
+    const surrounding = a.guideGroup === 'center' ? b : b.guideGroup === 'center' ? a : undefined;
+    return surrounding ? coastalKm[surrounding.area] ?? 4 : 5;
+  }
+  if (a.district === 'Gelibolu') {
+    if (a.guideGroup === 'center' && b.guideGroup === 'center') return 1.8;
+    return a.guideGroup === 'around' && b.guideGroup === 'around' ? 8 : 17;
+  }
+  if (a.district === 'Eceabat') {
+    const north = ['Conkbayırı', 'Arıburnu', 'Kabatepe'];
+    if (north.includes(a.area) && north.includes(b.area)) return 6;
+    return north.includes(a.area) || north.includes(b.area) ? 20 : 12;
+  }
   return ZONE_KM[zoneOf(a.area)][zoneOf(b.area)];
 }
 
@@ -65,6 +97,12 @@ function walkMinutes(km: number): number {
 export function estimateLeg(a: Place, b: Place, mode: TransportMode): Leg {
   const km = estimateKm(a, b);
   if (km === 0) return { minutes: 0, km: 0, feasible: true };
+  if ((a.district === 'Merkez') !== (b.district === 'Merkez')) {
+    return { minutes: Math.round(45 + km / 2), km, feasible: mode !== 'yurume' };
+  }
+  const island = districtTransport(a.district);
+  const portTransfer = mode === 'yurume' && island?.walkingBaseId !== undefined && b.district === a.district && (a.id === island.portId || b.id === island.portId);
+  if (portTransfer) return { minutes: Math.ceil(15 + km * 3), km, feasible: true };
   const walk = walkMinutes(km);
   switch (mode) {
     case 'yurume':

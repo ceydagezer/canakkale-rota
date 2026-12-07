@@ -8,9 +8,9 @@ import { normalize } from '../lib/text';
 import { estimateLeg, WALK_LIMIT_MIN } from '../lib/travel';
 
 describe('ortak veri seti bütünlüğü', () => {
-  it('30 kayıt, benzersiz kimlik', () => {
-    expect(PLACES).toHaveLength(30);
-    expect(new Set(PLACES.map((p) => p.id)).size).toBe(30);
+  it('137 kayıt, benzersiz kimlik', () => {
+    expect(PLACES).toHaveLength(137);
+    expect(new Set(PLACES.map((p) => p.id)).size).toBe(137);
   });
 
   it('kategoriler 12 adet ve veri setindeki tüm kategori adları tanımlı', () => {
@@ -18,11 +18,16 @@ describe('ortak veri seti bütünlüğü', () => {
     for (const p of PLACES) for (const c of p.categories) expect(CATEGORY_NAMES).toContain(c);
   });
 
-  it('doğrulanmamış alanlar uydurulmamış: saat ve koordinat null', () => {
+  it('çalışma saatleri boş, koordinatlar çift olarak kaydedilir', () => {
     for (const p of PLACES) {
       expect(p.openingHours).toBeNull();
-      expect(p.latitude).toBeNull();
-      expect(p.longitude).toBeNull();
+      if (p.id === 76) {
+        expect(p.latitude).toBeCloseTo(40.228056);
+        expect(p.longitude).toBeCloseTo(25.947222);
+      } else {
+        expect(p.latitude).toBeNull();
+        expect(p.longitude).toBeNull();
+      }
     }
   });
 

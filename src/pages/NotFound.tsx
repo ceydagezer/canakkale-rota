@@ -1,20 +1,18 @@
+import { useTranslation } from '../i18n/Language';
 import { Link } from 'react-router-dom';
 import EmptyState from '../components/EmptyState';
 
 export default function NotFound() {
+  const t = useTranslation();
   return (
     <div className="container page">
       <EmptyState
         icon="anchor"
-        title="Sayfa bulunamadı"
+        title={t("Sayfa bulunamadı")}
         action={
-          <Link to="/" className="btn btn-primary">
-            Ana sayfaya dön
-          </Link>
+          <Link to="/" className="btn btn-primary">{t("Ana sayfaya dön")}</Link>
         }
-      >
-        Aradığın sayfa yok ya da taşınmış olabilir.
-      </EmptyState>
+      >{t("Aradığın sayfa yok ya da taşınmış olabilir.")}</EmptyState>
     </div>
   );
 }

@@ -1,44 +1,47 @@
+import { useTranslation } from '../i18n/Language';
 import { Link } from 'react-router-dom';
+import { DESTINATIONS } from '../data/destinations';
 import { PLACES } from '../data/places';
 
 export default function About() {
+  const t = useTranslation();
   return (
     <>
       <header className="page-hero">
         <div className="container">
-          <p className="kicker kicker-light">Şeffaflık</p>
-          <h1>Veri ve görsel kaynakları</h1>
-          <p className="lead-sm">Bu sayfa, uygulamada gördüğün bilgilerin ve görsellerin nereden geldiğini açıklar.</p>
+          <p className="kicker kicker-light">{t("Şeffaflık")}</p>
+          <h1>{t("Görsel Kaynakları ve Lisanslar")}</h1>
+          <p className="lead-sm">{t("Bu sayfa, uygulamada gördüğün bilgilerin ve görsellerin nereden geldiğini açıklar.")}</p>
         </div>
       </header>
       <div className="container page prose">
-        <h2>Görseller</h2>
-        <p>
-          Sitedeki tüm görseller (ana sayfa panoraması, mekân kartı ve detay sahneleri, ikonlar ve seramik motifli bantlar) bu proje için kodla çizilmiş{' '}
-          <strong>özgün SVG illüstrasyonlardır</strong>. Üçüncü taraf fotoğraf, stok görsel, ikon kütüphanesi ya da telifli bir yazı tipi kullanılmamıştır; bu nedenle
-          atıf gerektiren bir görsel yoktur.
-        </p>
-        <p>
-          İllüstrasyonlar <strong>fotoğraf değildir</strong> ve mekânların birebir görünümünü temsil etmez; yalnızca mekânın türünü ve Çanakkale atmosferini hatırlatan
-          şematik çizimlerdir. Gerçek fotoğraf eklenirse kaynağı, lisansı ve çekeni burada belirtilecektir.
-        </p>
-
-        <h2>Mekân verisi</h2>
-        <p>
-          {PLACES.length} mekânın adı, türü, bölgesi, kısa açıklaması, tahmini ziyaret süresi ve ücret durumu ortak veri setinden değiştirilmeden alınır. Çalışma saatleri ve
-          koordinatlar veri setinde bulunmadığı için gösterilmez; ücreti bilinmeyen mekânlar “bilinmiyor” olarak etiketlenir ve hiçbir yerde 0 sayılmaz.
-        </p>
-
-        <h2>Tahminler</h2>
+        <h2>{t("Görseller")}</h2>
+        <p>{t('Ana sayfa ve ilçe kapaklarında aşağıdaki Wikimedia Commons fotoğrafları kullanılır. CC BY-SA kapsamındaki fotoğraflar bağlantısı verilen lisanslarını korur.')}</p>
         <ul>
-          <li>Ulaşım süreleri bölge temelli kaba tahmindir; gerçek navigasyon değildir.</li>
-          <li>Gün batımı saati genel güneş denklemleriyle, şehir merkezi için yaklaşık hesaplanır.</li>
-          <li>Ziyaret süreleri veri setindeki editoryal tahminlerdir.</li>
+          {DESTINATIONS.map(({ id, title, photo }) => (
+            <li key={id}>
+              <strong>{t(title)}</strong>
+              {' · '}{t(photo.title)}
+              {' · '}{t(photo.imageAuthor)}
+              {' · '}<a href={photo.imageLicenseUrl}>{t(photo.imageLicense)}</a>
+              {' · '}<a href={photo.imageSourceUrl}>{t(photo.imageSourceTitle)}</a>
+              {' · '}{t(photo.imageModified)}
+            </li>
+          ))}
+        </ul>
+
+        <h2>{t("Mekân verisi")}</h2>
+        <p>
+          {t(PLACES.length)}{' '}{t("mekânın adı, türü, bölgesi, kısa açıklaması, tahmini ziyaret süresi ve ücret durumu ortak veri setinden değiştirilmeden alınır. Çalışma saatleri ve koordinatlar veri setinde bulunmadığı için gösterilmez. Ücretsiz etiketi kamusal erişim bilgisi bulunan mekânlarda kullanılır.")}</p>
+
+        <h2>{t("Tahminler")}</h2>
+        <ul>
+          <li>{t("Ulaşım süreleri bölge temelli kaba tahmindir; gerçek navigasyon değildir.")}</li>
+          <li>{t("Gün batımı saati genel güneş denklemleriyle, şehir merkezi için yaklaşık hesaplanır.")}</li>
+          <li>{t("Ziyaret süreleri veri setindeki editoryal tahminlerdir.")}</li>
         </ul>
         <p>
-          <Link to="/planlayici" className="btn btn-primary">
-            Rotanı planla
-          </Link>
+          <Link to="/planlayici" className="btn btn-primary">{t("Rotanı planla")}</Link>
         </p>
       </div>
     </>

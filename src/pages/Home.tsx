@@ -1,172 +1,75 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import CategoryCard from '../components/CategoryCard';
-import Icon, { type IconName } from '../components/Icon';
-import Panorama, { TileBand } from '../components/Panorama';
-import PlaceCard from '../components/PlaceCard';
+import DistrictCard from '../components/DistrictCard';
+import DestinationCover from '../components/DestinationCover';
+import { SectionHeader } from '../components/BrowseUi';
+import Icon from '../components/Icon';
 import { CATEGORIES } from '../data/categories';
-import { PLACES } from '../data/places';
+import { DESTINATIONS } from '../data/destinations';
+import { useTranslation } from '../i18n/Language';
 import { useApp } from '../state/AppState';
 
-const PRESETS: { title: string; text: string; icon: IconName; categories: string[] }[] = [
-  { title: 'Boğaz’da romantik akşam', text: 'Kordon, seyir terası ve gün batımı.', icon: 'romantik', categories: ['Romantik Rota', 'Gün Batımı Rotası'] },
-  { title: 'Peynir helvasından balığa', text: 'Yerel tatlar için bir lezzet turu.', icon: 'lezzet', categories: ['Lezzet Avı'] },
-  { title: 'Şehrin ilk günü', text: 'Simge yapılar ve kale çevresi.', icon: 'ilk', categories: ['İlk Kez Çanakkale', 'Tarih ve Kültür'] },
-  { title: 'Yağmur yağsa da gez', text: 'Müze, çarşı ve kapalı alanlar.', icon: 'yagmur', categories: ['Yağmurlu Bir Gün'] },
-];
+const featured = DESTINATIONS.filter(({ id }) => ['bozcaada', 'gokceada', 'gelibolu'].includes(id));
+const hero = DESTINATIONS.find(({ id }) => id === 'eceabat');
+const entryPoints = [
+  { path: '/sehirde-yasam', title: 'Şehirde Yaşam', icon: 'pin', text: 'Çanakkale merkezde günlük aktiviteler, öğrenci dostu mekânlar, alışveriş ve etkinlikler.' },
+  { path: '/ilceler', title: 'İlçeleri Keşfet', icon: 'compass', text: 'Adalar, tarihî yarımada, doğal güzellikler, yöresel lezzetler ve çok günlük seyahat rehberleri.' },
+] as const;
+const steps = [
+  ['Kategorini seç', 'Kız kıza, romantik, yağmurlu bir gün… Ruh haline uyan kategorileri işaretle.'],
+  ['Tercihlerini gir', 'Bütçe, kişi sayısı, ulaşım şekli ile başlangıç ve bitiş saatini belirle.'],
+  ['Rotanı düzenle', 'Durakları sırala, değiştir, süreleri ayarla; rotayı kaydet, yazdır ya da kopyala.'],
+] as const;
 
 export default function Home() {
-  const { selectedCategories, toggleCategory, clearCategories, setCategories } = useApp();
-  const navigate = useNavigate();
-  const featured = PLACES.filter((p) => p.categories.includes('İlk Kez Çanakkale') && p.indoor === false).slice(0, 3);
+  const t = useTranslation();
+  const { selectedCategories, toggleCategory, clearCategories } = useApp();
+  return <>
+    <section className="container welcome">
+      <div className="welcome-copy">
+        <h1>{t("Çanakkale'yi kendi rotanla keşfet.")}</h1>
+        <p>{t('Şehirde yeni aktiviteler keşfet, ilçeleri gez ve ilgi alanlarına, bütçene ve zamanına uygun kişiselleştirilmiş rotalar oluştur.')}</p>
+        <div className="row-gap">
+          <Link to="/planlayici" className="btn btn-primary">{t('Rotanı oluştur')}</Link>
+          <Link to="/ilceler" className="btn btn-ghost">{t('Destinasyonları keşfet')}</Link>
+        </div>
+      </div>
+      {hero && <figure className="welcome-image"><DestinationCover destination={hero} eager /><figcaption>{hero.title}</figcaption></figure>}
+    </section>
 
-  const usePreset = (cats: string[]) => {
-    setCategories(cats);
-    navigate('/planlayici');
-  };
+    <section className="container entry-grid" aria-label={t('Çanakkale’yi keşfetme yolları')}>
+      {entryPoints.map(({ path, title, icon, text }) => <Link className="entry-link" key={path} to={path}>
+        <span className="entry-icon"><Icon name={icon} size={23} /></span>
+        <div><h2>{t(title)}</h2><p>{t(text)}</p></div>
+      </Link>)}
+    </section>
 
-  return (
-    <>
-      <section className="hero">
-        <Panorama />
-        <div className="hero-shade" aria-hidden="true" />
-        <div className="container hero-content">
-          <p className="eyebrow">Çanakkale için günlük rota planlayıcı</p>
-          <h1>
-            Boğaz'ın kıyısında,
-            <br />
-            <span className="accent">sana göre</span> bir gün.
-          </h1>
-          <p className="lead">
-            Ruh haline göre bir ya da birden fazla kategori seç; bütçeni, kişi sayını, ulaşım tercihini ve saatlerini belirle. Ulaşım sürelerini hesaba katan
-            kronolojik bir gün rotası oluşturalım.
-          </p>
-          <div className="hero-actions">
-            <Link to="/planlayici" className="btn btn-gold btn-lg">
-              Rotamı oluştur <Icon name="arrow" size={18} />
-            </Link>
-            <Link to="/kesfet" className="btn btn-glass btn-lg">
-              Mekânları keşfet
-            </Link>
-          </div>
-          <dl className="hero-stats">
-            <div>
-              <dt>Mekân</dt>
-              <dd>{PLACES.length}</dd>
-            </div>
-            <div>
-              <dt>Kategori</dt>
-              <dd>{CATEGORIES.length}</dd>
-            </div>
-            <div>
-              <dt>Ulaşım seçeneği</dt>
-              <dd>3</dd>
-            </div>
-          </dl>
-        </div>
-        <p className="art-credit">İllüstrasyon: özgün çizim, fotoğraf değildir</p>
-      </section>
-      <TileBand />
+    <section className="container section" aria-labelledby="populer">
+      <SectionHeader id="populer" title={t('Popüler destinasyonlar')} action={<Link to="/ilceler">{t('Tümünü gör')}</Link>} />
+      <ul className="district-grid">{featured.map((destination) => <DistrictCard key={destination.id} destination={destination} />)}</ul>
+    </section>
 
-      <section className="section container" aria-labelledby="hazir">
-        <div className="section-head">
-          <div>
-            <p className="kicker">Hızlı başlangıç</p>
-            <h2 id="hazir">Hazır rota fikirleri</h2>
-          </div>
+    <section className="container section" aria-labelledby="kategoriler">
+      <SectionHeader id="kategoriler" title={t('İlgi alanlarına göre keşfet')} action={selectedCategories.length > 0
+        ? <button type="button" className="btn btn-link" onClick={clearCategories}>{t('Temizle')}</button> : undefined} />
+      <div className="cat-grid">
+        {CATEGORIES.map((category) => <CategoryCard key={category.name} category={category} selected={selectedCategories.includes(category.name)} onToggle={() => toggleCategory(category.name)} />)}
+      </div>
+      {selectedCategories.length > 0 && <div className="cta-bar" aria-live="polite">
+        <p>{t.format('{0} kategori seçildi: {1}', selectedCategories.length, selectedCategories.map(t).join(', '))}</p>
+        <div className="row-gap">
+          <Link className="btn btn-primary" to="/planlayici?mod=gunluk">{t('Seçimle rota oluştur')}</Link>
+          <Link className="btn btn-ghost" to="/sehirde-yasam">{t('Seçimle keşfet')}</Link>
         </div>
-        <ul className="preset-grid">
-          {PRESETS.map((p) => (
-            <li key={p.title}>
-              <button type="button" className="preset" onClick={() => usePreset(p.categories)}>
-                <span className="preset-icon">
-                  <Icon name={p.icon} size={24} />
-                </span>
-                <span className="preset-title">{p.title}</span>
-                <span className="preset-text">{p.text}</span>
-                <span className="preset-go">
-                  Bu fikirle başla <Icon name="arrow" size={14} />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+      </div>}
+    </section>
 
-      <section className="section container" aria-labelledby="kategoriler">
-        <div className="section-head">
-          <div>
-            <p className="kicker">Ruh haline göre</p>
-            <h2 id="kategoriler">Bugün nasıl bir gün istiyorsun?</h2>
-            <p className="muted">Birden fazla kategori seçebilirsin; seçimin rota oluşturma ve keşfet sayfasında da geçerli olur.</p>
-          </div>
-          {selectedCategories.length > 0 && (
-            <button type="button" className="btn btn-link" onClick={clearCategories}>
-              Seçimi temizle ({selectedCategories.length})
-            </button>
-          )}
-        </div>
-        <div className="cat-grid">
-          {CATEGORIES.map((c) => (
-            <CategoryCard key={c.name} category={c} selected={selectedCategories.includes(c.name)} onToggle={() => toggleCategory(c.name)} />
-          ))}
-        </div>
-        <div className="cta-bar" aria-live="polite">
-          <p>
-            {selectedCategories.length === 0
-              ? 'Kategori seçmeden de rota oluşturabilirsin; o zaman tüm mekânlar değerlendirilir.'
-              : `${selectedCategories.length} kategori seçildi: ${selectedCategories.join(', ')}`}
-          </p>
-          <div className="row-gap">
-            <button type="button" className="btn btn-primary" onClick={() => navigate('/planlayici')}>
-              Seçimle rota oluştur
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => navigate('/kesfet')}>
-              Seçimle keşfet
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="section section-sand">
-        <div className="container">
-          <p className="kicker">Üç adımda</p>
-          <h2>Nasıl çalışır?</h2>
-          <ol className="steps">
-            <li>
-              <span className="step-no">1</span>
-              <h3>Kategorini seç</h3>
-              <p className="muted">Kız kıza, romantik, yağmurlu bir gün… Ruh haline uyan kategorileri işaretle.</p>
-            </li>
-            <li>
-              <span className="step-no">2</span>
-              <h3>Tercihlerini gir</h3>
-              <p className="muted">Bütçe, kişi sayısı, ulaşım şekli ile başlangıç ve bitiş saatini belirle.</p>
-            </li>
-            <li>
-              <span className="step-no">3</span>
-              <h3>Rotanı düzenle</h3>
-              <p className="muted">Durakları sırala, değiştir, süreleri ayarla; rotayı kaydet, yazdır ya da kopyala.</p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <section className="section container" aria-labelledby="oneri">
-        <div className="section-head">
-          <div>
-            <p className="kicker">İlk kez gelenler için</p>
-            <h2 id="oneri">Açık hava durakları</h2>
-          </div>
-          <Link to="/kesfet" className="btn btn-link">
-            Tümünü gör <Icon name="arrow" size={16} />
-          </Link>
-        </div>
-        <div className="place-grid">
-          {featured.map((p) => (
-            <PlaceCard key={p.id} place={p} />
-          ))}
-        </div>
-      </section>
-    </>
-  );
+    <section className="container section how-section" aria-labelledby="nasil">
+      <SectionHeader id="nasil" title={t('Nasıl çalışır?')} />
+      <ol className="steps">{steps.map(([title, description], index) => <li key={title}>
+        <span className="step-no">{index + 1}</span>
+        <div><h3>{t(title)}</h3><p>{t(description)}</p></div>
+      </li>)}</ol>
+    </section>
+  </>;
 }

@@ -16,6 +16,7 @@ export type PlaceType =
 
 /** Ortak veri setindeki (dataset/places.json) bir kayıt. Alanlar olduğu gibi korunur. */
 export interface Place {
+  photo?: { imagePath: string; imageAlt: string };
   id: number;
   name: string;
   type: PlaceType;
@@ -23,7 +24,17 @@ export interface Place {
   description: string;
   area: string;
   admissionUrl?: string;
+  bestSeason?: string;
+  guideGroup?: 'center' | 'around' | 'peninsula' | 'nature' | 'beaches' | 'villages' | 'heritage';
+  accessNote?: string;
+  routeAccess?: 'verify';
+  transitAccess?: boolean;
+  swimSeason?: number[];
+  visitDetails?: Record<string, string>;
   district: string;
+  activityTags?: string[];
+  cityScope?: 'sehir' | 'kepez' | 'cevre';
+  availableDays?: number[];
   /** null = karma veya belirsiz alan */
   indoor: boolean | null;
   estimatedDurationMinutes: number;

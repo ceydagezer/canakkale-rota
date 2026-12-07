@@ -8,7 +8,7 @@ export const CITY_LON = 26.41;
 const TZ_HOURS = 3;
 
 /** Gün batımı: gece yarısından itibaren dakika (yerel saat). Kutup koşulu yoksa null dönmez. */
-export function sunsetMinutes(year: number, month: number, day: number): number {
+export function sunsetMinutes(year: number, month: number, day: number, location = { latitude: CITY_LAT, longitude: CITY_LON }): number {
   const rad = Math.PI / 180;
   const startOfYear = Date.UTC(year, 0, 0);
   const dayOfYear = Math.floor((Date.UTC(year, month - 1, day) - startOfYear) / 86_400_000);
@@ -23,18 +23,18 @@ export function sunsetMinutes(year: number, month: number, day: number): number 
     0.000907 * Math.sin(2 * g) -
     0.002697 * Math.cos(3 * g) +
     0.00148 * Math.sin(3 * g);
-  const lat = CITY_LAT * rad;
+  const lat = location.latitude * rad;
   const cosHa = Math.cos(90.833 * rad) / (Math.cos(lat) * Math.cos(decl)) - Math.tan(lat) * Math.tan(decl);
   const haDeg = Math.acos(Math.max(-1, Math.min(1, cosHa))) / rad;
-  const utcMin = 720 - 4 * (CITY_LON - haDeg) - eqTime;
+  const utcMin = 720 - 4 * (location.longitude - haDeg) - eqTime;
   return Math.round(utcMin + TZ_HOURS * 60);
 }
 
 /** 'YYYY-MM-DD' -> gün batımı dakikası; geçersiz tarihte null. */
-export function sunsetForDate(date: string): number | null {
+export function sunsetForDate(date: string, location?: { latitude: number; longitude: number }): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!m) return null;
-  return sunsetMinutes(Number(m[1]), Number(m[2]), Number(m[3]));
+  return sunsetMinutes(Number(m[1]), Number(m[2]), Number(m[3]), location);
 }
 
 export function todayISO(now = new Date()): string {

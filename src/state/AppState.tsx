@@ -1,13 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CATEGORY_NAMES } from '../data/categories';
-import { getPlace } from '../data/places';
-import { defaultParams, type PlanParams, type StopInput } from '../lib/planner';
+import { DISTRICTS, getPlace } from '../data/places';
+import { CITY_PREFERENCES } from '../data/cityPreferences';
+import { FOOD_TYPES } from '../data/gastronomy';
+import { DIETS, MEALS } from '../lib/meals';
+import { isGoogleMapsUrl } from '../lib/maps';
+import { defaultParams, MAX_TRIP_DAYS, type PlanParams, type StopInput, type TripPlan } from '../lib/planner';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '../lib/storage';
 
 export interface Draft {
   params: PlanParams;
   stops: StopInput[];
   notes: string[];
+  trip?: TripPlan;
   /** düzenlenen kayıtlı rotanın kimliği */
   routeId?: string;
   name?: string;
@@ -20,6 +25,7 @@ export interface SavedRoute {
   params: PlanParams;
   stops: StopInput[];
   notes: string[];
+  trip?: TripPlan;
 }
 
 /* ---------------- doğrulayıcılar (bozuk localStorage'a karşı) ---------------- */
@@ -40,8 +46,32 @@ function isParams(v: unknown): v is PlanParams {
     isNum(v.endMin) &&
     isStr(v.date) &&
     typeof v.includeSessionStops === 'boolean' &&
-    isNum(v.seed)
+    isNum(v.seed) &&
+    (v.planMode === undefined || v.planMode === 'gunluk' || v.planMode === 'gezi') &&
+    (v.cityPreferences === undefined || (Array.isArray(v.cityPreferences) && v.cityPreferences.every((item) => isStr(item) && Object.hasOwn(CITY_PREFERENCES, item)))) &&
+    (v.avoidActivities === undefined || (Array.isArray(v.avoidActivities) && v.avoidActivities.every(isStr))) &&
+    (v.visitedIds === undefined || (Array.isArray(v.visitedIds) && v.visitedIds.every(isNum))) &&
+    (v.tripDistricts === undefined || (Array.isArray(v.tripDistricts) && v.tripDistricts.every((d) => isStr(d) && DISTRICTS.includes(d)))) &&
+    (v.startDistrict === undefined || (isStr(v.startDistrict) && DISTRICTS.includes(v.startDistrict))) &&
+    (v.lodging === undefined || v.lodging === 'merkez' || v.lodging === 'yakinda') &&
+    (v.foodFocus === undefined || (isStr(v.foodFocus) && Object.hasOwn(FOOD_TYPES, v.foodFocus))) &&
+    (v.ferryWindows === undefined || (isObj(v.ferryWindows) && Object.entries(v.ferryWindows).every(([district, window]) => DISTRICTS.includes(district) && isObj(window) && [window.arrivalMin, window.returnMin].every((time) => time === undefined || (isNum(time) && time >= 0 && time < 1440))))) &&
+    (v.returnBaseId === undefined || (isNum(v.returnBaseId) && !!getPlace(v.returnBaseId))) &&
+    (v.allowAlcohol === undefined || typeof v.allowAlcohol === 'boolean') &&
+    (v.days === undefined || (isNum(v.days) && Number.isInteger(v.days) && v.days >= 1 && v.days <= MAX_TRIP_DAYS)) &&
+    (v.weather === undefined || ['normal', 'rain', 'wind'].includes(String(v.weather))) &&
+    [v.arrivalMin, v.returnMin].every((time) => time === undefined || (isNum(time) && time >= 0 && time < 1440)) &&
+    (v.district === undefined || (isStr(v.district) && DISTRICTS.includes(v.district))) &&
+    (v.diet === undefined || (isStr(v.diet) && Object.hasOwn(DIETS, v.diet)))
   );
+}
+
+function isMeal(v: unknown): boolean {
+  return isObj(v) && isStr(v.kind) && Object.hasOwn(MEALS, v.kind) &&
+    (v.area === undefined || isStr(v.area)) &&
+    (v.food === undefined || (isStr(v.food) && Object.hasOwn(FOOD_TYPES, v.food))) &&
+    (v.diet === undefined || (isStr(v.diet) && Object.hasOwn(DIETS, v.diet))) &&
+    (v.venue === undefined || (isObj(v.venue) && isStr(v.venue.name) && isStr(v.venue.mapUrl) && isGoogleMapsUrl(v.venue.mapUrl)));
 }
 
 function isStop(v: unknown): v is StopInput {
@@ -51,21 +81,31 @@ function isStop(v: unknown): v is StopInput {
     getPlace(v.placeId) !== undefined &&
     (v.durationMin === undefined || isNum(v.durationMin)) &&
     (v.estimatePP === undefined || v.estimatePP === null || isNum(v.estimatePP)) &&
-    (v.startAt === undefined || isNum(v.startAt))
+    (v.startAt === undefined || isNum(v.startAt)) &&
+    (v.meal === undefined || isMeal(v.meal)) &&
+    (v.eventId === undefined || isStr(v.eventId)) &&
+    (v.terminal === undefined || typeof v.terminal === 'boolean')
   );
 }
 
 const isStops = (v: unknown): v is StopInput[] => Array.isArray(v) && v.every(isStop);
 const isNotes = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
 
+function isTrip(v: unknown): boolean {
+  return v === undefined || (isObj(v) && isParams(v.settings) && Array.isArray(v.days) &&
+    v.days.length >= 1 && v.days.length <= MAX_TRIP_DAYS && isNum(v.active) && Number.isInteger(v.active) &&
+    v.active >= 0 && v.active < v.days.length &&
+    v.days.every((day) => isObj(day) && isParams(day.params) && isStops(day.stops) && isNotes(day.notes)));
+}
+
 function isSavedRoute(v: unknown): v is SavedRoute {
-  return isObj(v) && isStr(v.id) && isStr(v.name) && isStr(v.createdAt) && isParams(v.params) && isStops(v.stops) && isNotes(v.notes);
+  return isObj(v) && isStr(v.id) && isStr(v.name) && isStr(v.createdAt) && isParams(v.params) && isStops(v.stops) && isNotes(v.notes) && isTrip(v.trip);
 }
 
 const isRouteList = (v: unknown): v is SavedRoute[] => Array.isArray(v) && v.every(isSavedRoute);
 const isFavorites = (v: unknown): v is number[] => Array.isArray(v) && v.every((x) => isNum(x) && getPlace(x) !== undefined);
 const isCategoryList = (v: unknown): v is string[] => Array.isArray(v) && v.every((c) => isStr(c) && CATEGORY_NAMES.includes(c));
-const isDraft = (v: unknown): v is Draft => isObj(v) && isParams(v.params) && isStops(v.stops) && isNotes(v.notes);
+const isDraft = (v: unknown): v is Draft => isObj(v) && isParams(v.params) && isStops(v.stops) && isNotes(v.notes) && isTrip(v.trip);
 
 /* ---------------- bağlam ---------------- */
 
@@ -125,7 +165,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setDraft = useCallback((d: Draft | null) => setDraftState(d), []);
   const updateStops = useCallback((updater: (stops: StopInput[]) => StopInput[]) => {
-    setDraftState((cur) => (cur ? { ...cur, stops: updater(cur.stops) } : cur));
+    setDraftState((cur) => {
+      if (!cur) return cur;
+      const stops = updater(cur.stops);
+      const trip = cur.trip && {
+        ...cur.trip,
+        days: cur.trip.days.map((day, index) => index === cur.trip?.active ? { ...day, stops } : day),
+      };
+      return { ...cur, stops, trip };
+    });
   }, []);
 
   const saveCurrentRoute = useCallback(
@@ -140,6 +188,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         params: draft.params,
         stops: draft.stops,
         notes: draft.notes,
+        trip: draft.trip,
       };
       setRoutes((cur) => (existing ? cur.map((r) => (r.id === route.id ? route : r)) : [route, ...cur]));
       setDraftState({ ...draft, routeId: route.id, name: route.name });
@@ -157,7 +206,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (id: string): boolean => {
       const route = routes.find((r) => r.id === id);
       if (!route) return false;
-      setDraftState({ params: route.params, stops: route.stops, notes: route.notes, routeId: route.id, name: route.name });
+      setDraftState({ params: route.params, stops: route.stops, notes: route.notes, trip: route.trip, routeId: route.id, name: route.name });
       setSelected(route.params.categories);
       return true;
     },

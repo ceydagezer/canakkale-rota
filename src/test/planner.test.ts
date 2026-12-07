@@ -8,12 +8,14 @@ import {
   complexKey,
   defaultParams,
   generatePlan,
+  generateTrip,
   maxUnknownStops,
   moveStop,
   removeStop,
   replaceStop,
   type PlanParams,
 } from '../lib/planner';
+import { mealRecommendation } from '../lib/meals';
 import { sunsetForDate } from '../lib/sun';
 import { estimateLeg, type TransportMode } from '../lib/travel';
 
@@ -33,12 +35,18 @@ describe('generatePlan — genel özellikler', () => {
     cases.push({ name: `kategorisiz / ${mode}`, params: base({ mode }) });
     for (const c of CATEGORY_NAMES) cases.push({ name: `${c} / ${mode}`, params: base({ mode, categories: [c] }) });
   }
+  cases.push({ name: 'Gelibolu / araç', params: base({ district: 'Gelibolu', mode: 'arac' }) });
+  cases.push({ name: 'Eceabat / araç', params: base({ district: 'Eceabat', mode: 'arac' }) });
   cases.push({ name: 'çoklu kategori', params: base({ categories: ['Kız Kıza', 'Lezzet Avı', SUNSET_CATEGORY] }) });
 
   it.each(cases)('$name: geçerli ve kronolojik rota üretir', ({ params }) => {
     const plan = generatePlan(params);
-    const ids = plan.stops.map((s) => s.placeId);
+    const ids = plan.stops.filter((s) => !s.meal).map((s) => s.placeId);
     expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) {
+      expect(getPlace(id)?.district).toBe(params.district);
+      expect(['restaurant', 'cafe', 'dessert']).not.toContain(getPlace(id)?.type);
+    }
 
     const tl = buildTimeline(plan.stops, params);
     let cursor = params.startMin;
@@ -72,7 +80,7 @@ describe('generatePlan — genel özellikler', () => {
   it('Çimenlik Kalesi ve Deniz Müzesi aynı otomatik rotada birlikte yer almaz', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const plan = generatePlan(base({ seed, categories: ['Tarih ve Kültür'], mode: 'arac' }));
-      const keys = plan.stops.map((s) => complexKey(getPlace(s.placeId)!)).filter(Boolean);
+      const keys = plan.stops.filter((s) => !s.meal).map((s) => complexKey(getPlace(s.placeId)!)).filter(Boolean);
       expect(keys.length).toBeLessThanOrEqual(1);
     }
   });
@@ -86,25 +94,115 @@ describe('generatePlan — genel özellikler', () => {
   });
 });
 
+describe('Şehir etkinlikleri ve pazarlar', () => {
+  it('Perşembe pazarını Pazartesiye, sahilleri kışın rotaya koymaz', () => {
+    const route = generatePlan(base({ date: '2026-12-07', mode: 'arac', cityPreferences: ['shopping', 'walking'] }));
+    expect(route.stops.some((place) => [114, 115, 116, 117, 118, 121, 122].includes(place.placeId))).toBe(false);
+  });
+
+  it('doğrulanmış etkinliği yalnızca seçildiğinde ve tarihine uygun saatte ekler', () => {
+    const params = base({ date: '2026-12-11', endMin: 23 * 60, mode: 'arac', cityPreferences: ['events'] });
+    const timeline = buildTimeline(generatePlan(params).stops, params);
+    expect(timeline.stops.find((stop) => stop.input.eventId)?.startMin).toBe(1230);
+    expect(generatePlan({ ...params, date: '2026-12-12' }).stops.some((stop) => stop.eventId)).toBe(false);
+  });
+});
+
+describe('İlçeler arası gezi planı', () => {
+  it('başlangıç ilçesini önce planlar ve her günü tek ilçeye ayırır', () => {
+    const plan = generateTrip(base({ planMode: 'gezi', tripDistricts: ['Merkez', 'Gelibolu'], startDistrict: 'Gelibolu', days: 3, lodging: 'merkez' }));
+    expect(plan.days.map((day) => day.params.district)).toEqual(['Gelibolu', 'Gelibolu', 'Merkez']);
+    expect(plan.days[0].stops.at(-1)).toMatchObject({ placeId: 33, terminal: true });
+    expect(plan.days[2].params.startMin).toBeGreaterThan(plan.settings.startMin);
+    expect(plan.days.every((day) => day.stops.every((stop) => getPlace(stop.placeId)?.district === day.params.district))).toBe(true);
+  });
+
+  it('birden çok adanın feribot aralıklarını kendi iskele ve günlerine uygular', () => {
+    const plan = generateTrip(base({
+      planMode: 'gezi', tripDistricts: ['Bozcaada', 'Gökçeada'], days: 2,
+      ferryWindows: { Bozcaada: { arrivalMin: 630, returnMin: 1080 }, Gökçeada: { arrivalMin: 660, returnMin: 1140 } },
+    }));
+    expect(plan.days.map((day) => day.params.startMin)).toEqual([630, 660]);
+    expect(plan.days.map((day) => day.params.endMin)).toEqual([1035, 1080]);
+    expect(plan.days.map((day) => day.stops.at(-1)?.placeId)).toEqual([59, 76]);
+    expect(plan.days.every((day) => !buildTimeline(day.stops, day.params).overflow)).toBe(true);
+  });
+});
+
+describe('Gökçeada gezi günleri', () => {
+  it('öğün önerisi köyü temel alır ve beslenme tercihine uyar', () => {
+    const coffee = mealRecommendation({ kind: 'kahve' }, getPlace(79)!, 1000, 'tumu', '2026-07-10', []);
+    expect(coffee.suggestion).toBe('Dibek kahvesi ve damla sakızlı muhallebi');
+    expect(new URL(coffee.mapsUrl).searchParams.get('query')).toContain('Zeytinliköy');
+    const lunch = mealRecommendation({ kind: 'ogle' }, getPlace(81)!, 1000, 'tumu', '2026-07-10', []);
+    expect(lunch.area).toBe('Gökçeada · Tepeköy');
+    const vegan = mealRecommendation({ kind: 'ogle' }, getPlace(81)!, 1000, 'vegan', '2026-07-10', []);
+    expect(vegan.suggestion).not.toMatch(/oğlak|kalamar/i);
+  });
+  it('bir haftaya kadar planlar, kıyı ve köy ziyaretlerini günlere ayırır ve Kuzulimanı tamponunu korur', () => {
+    const trip = generateTrip(base({ district: 'Gökçeada', mode: 'arac', days: 7, date: '2026-07-10', arrivalMin: 630, returnMin: 1080 }));
+    expect(trip.days).toHaveLength(7);
+    expect(trip.days[0].params.startMin).toBe(630);
+    const last = trip.days[6];
+    expect(last.params.endMin).toBe(1020);
+    expect(last.stops.at(-1)).toMatchObject({ placeId: 76, terminal: true });
+    for (const day of trip.days) {
+      expect(buildTimeline(day.stops, day.params).overflow).toBe(false);
+      expect(day.stops.every((stop) => !getPlace(stop.placeId)?.routeAccess)).toBe(true);
+    }
+    const visits = trip.days.flatMap((day) => day.stops.filter((stop) => !stop.meal));
+    expect(visits.some((stop) => getPlace(stop.placeId)?.area === 'Uğurlu')).toBe(true);
+  });
+
+  it('toplu taşıma tercihiyle uzak koyları varsayılan durak yapmaz', () => {
+    const trip = generateTrip(base({ district: 'Gökçeada', mode: 'toplu', days: 4, date: '2026-07-10' }));
+    const visits = trip.days.flatMap((day) => day.stops.filter((stop) => !stop.meal));
+    expect(visits.every((stop) => getPlace(stop.placeId)?.transitAccess)).toBe(true);
+  });
+});
+
+describe('Bozcaada gezi günleri', () => {
+  it('yazın farklı günler üretir ve son günü dönüş feribotuna göre sınırlar', () => {
+    const trip = generateTrip(base({ district: 'Bozcaada', date: '2026-07-10', days: 3, mode: 'arac', arrivalMin: 660, returnMin: 1080 }));
+    expect(trip.days.map((day) => day.params.date)).toEqual(['2026-07-10', '2026-07-11', '2026-07-12']);
+    expect(trip.days[0].params.startMin).toBe(660);
+    expect(trip.days[2].params.endMin).toBe(1035);
+    const last = trip.days[2];
+    expect(last.stops.at(-1)?.terminal).toBe(true);
+    expect(buildTimeline(last.stops, last.params).totals.endMin).toBeLessThanOrEqual(1035);
+    const visits = trip.days.flatMap((day) => day.stops.filter((stop) => !stop.meal));
+    expect(visits.every((stop) => getPlace(stop.placeId)?.routeAccess !== 'verify')).toBe(true);
+    expect(visits.some((stop) => getPlace(stop.placeId)?.guideGroup === 'beaches')).toBe(true);
+  });
+
+  it('kışın yüzme duraklarını, yürüyüşte merkez dışını eler', () => {
+    const winter = generatePlan(base({ district: 'Bozcaada', mode: 'arac' }));
+    expect(winter.stops.every((stop) => getPlace(stop.placeId)?.guideGroup !== 'beaches')).toBe(true);
+    const walking = generatePlan(base({ district: 'Bozcaada', mode: 'yurume', date: '2026-07-10' }));
+    expect(walking.stops.every((stop) => getPlace(stop.placeId)?.guideGroup === 'center')).toBe(true);
+  });
+});
+
 describe('generatePlan — tercihler', () => {
   it('Yağmurlu Bir Gün: açık hava durağı içermez', () => {
     for (const mode of MODES) {
       const plan = generatePlan(base({ mode, categories: [RAIN_CATEGORY] }));
       expect(plan.stops.length).toBeGreaterThan(0);
-      for (const s of plan.stops) expect(getPlace(s.placeId)!.indoor).not.toBe(false);
+      for (const s of plan.stops.filter((s) => !s.meal)) expect(getPlace(s.placeId)!.indoor).not.toBe(false);
     }
   });
 
   it('kategoriyle eşleşmeyen durak yalnızca açıklayıcı notla (boşluk doldurma) eklenir', () => {
     for (const cats of [['Romantik Rota'], ['Tarih ve Kültür'], ['Kız Kıza', 'Lezzet Avı']]) {
       const plan = generatePlan(base({ categories: cats, mode: 'arac' }));
-      const offCategory = plan.stops.filter((s) => {
+      const visits = plan.stops.filter((s) => !s.meal);
+      const offCategory = visits.filter((s) => {
         const p = getPlace(s.placeId)!;
         return p.type !== 'restaurant' && !p.categories.some((c) => cats.includes(c));
       });
       if (offCategory.length > 0) expect(plan.notes.join(' ')).toMatch(/kategori dışı/);
       // eşleşen duraklar her zaman rotada çoğunlukta olmalı
-      expect(plan.stops.length - offCategory.length).toBeGreaterThan(offCategory.length);
+      expect(visits.length - offCategory.length).toBeGreaterThan(offCategory.length);
     }
   });
 
@@ -126,8 +224,9 @@ describe('generatePlan — tercihler', () => {
   it('öğün çıpaları: uzun günde kahvaltı, öğle ve akşam yemeği bulunur', () => {
     const params = base({ startMin: 8 * 60 + 30, endMin: 21 * 60 + 30, mode: 'arac', budgetPP: 3000 });
     const tl = buildTimeline(generatePlan(params).stops, params);
-    const meals = tl.stops.filter((s) => s.place.type === 'restaurant');
-    expect(meals.length).toBeGreaterThanOrEqual(2);
+    const meals = tl.stops.filter((s) => s.input.meal);
+    expect(meals.map((s) => s.input.meal?.kind)).toEqual(['kahvalti', 'ogle', 'aksam']);
+    expect(meals.every((s) => s.input.meal?.venue === undefined && s.mealAnchor)).toBe(true);
     expect(meals.some((m) => m.startMin >= 12 * 60 && m.startMin <= 14 * 60)).toBe(true);
   });
 
@@ -144,7 +243,7 @@ describe('generatePlan — tercihler', () => {
       const params = base({ budgetPP: budget, mode: 'arac' });
       const tl = buildTimeline(generatePlan(params).stops, params);
       // Öğünler sınıra dahil değildir.
-      const unknown = tl.stops.filter((s) => s.place.pricePerPerson === null && s.place.type !== 'restaurant').length;
+      const unknown = tl.stops.filter((s) => s.place.pricePerPerson === null && !s.input.meal).length;
       expect(unknown).toBeLessThanOrEqual(maxUnknownStops(budget));
     }
   });

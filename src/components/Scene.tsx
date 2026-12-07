@@ -1,3 +1,4 @@
+import { useTranslation } from '../i18n/Language';
 import { useId, type ReactNode } from 'react';
 import type { Place } from '../data/types';
 
@@ -410,6 +411,8 @@ const SCENES: Record<SceneKind, { sky: Sky; sea?: boolean; draw: (seed: number) 
 };
 
 const BY_ID: Record<number, SceneKind> = {
+  114: 'beach', 115: 'beach', 116: 'beach', 117: 'beach', 118: 'beach', 119: 'beach', 120: 'beach',
+  121: 'bazaar', 122: 'bazaar', 123: 'park',
   1: 'horse',
   2: 'bazaar',
   3: 'tower',
@@ -458,6 +461,7 @@ export function sceneFor(place: Pick<Place, 'id' | 'type'>): SceneKind {
 }
 
 export default function Scene({ kind, seed = 1, className = '' }: { kind: SceneKind; seed?: number; className?: string }) {
+  const t = useTranslation();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const def = SCENES[kind];
   const [top, bottom] = SKY[def.sky];
@@ -481,7 +485,7 @@ export default function Scene({ kind, seed = 1, className = '' }: { kind: SceneK
           <path d="M0 214q25-8 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0" stroke="#fff" strokeWidth="2" fill="none" opacity=".18" />
         </>
       )}
-      {def.draw(seed)}
+      {t(def.draw(seed))}
     </svg>
   );
 }

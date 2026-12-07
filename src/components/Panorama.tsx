@@ -1,10 +1,12 @@
+import { useTranslation } from '../i18n/Language';
 /**
  * Ana sayfa panoraması: özgün, kodla çizilmiş illüstrasyon (fotoğraf değildir).
  * Saat kulesi, ahşap at, kale ve Boğaz'dan geçen gemi siluetleri Çanakkale'den esinlenmiştir.
  */
 export default function Panorama() {
+  const t = useTranslation();
   return (
-    <svg className="panorama" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Boğaz'da gün batımı: saat kulesi, ahşap at, kale ve geçen gemi siluetleri (illüstrasyon)">
+    <svg className="panorama" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMax slice" role="img" aria-label={t("Boğaz'da gün batımı: saat kulesi, ahşap at, kale ve geçen gemi siluetleri (illüstrasyon)")}>
       <defs>
         <linearGradient id="pn-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#081d3d" />
